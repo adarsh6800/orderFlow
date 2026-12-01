@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FlowScope</title>
+  <meta name="description" content="Order-flow workspace: footprint, liquidity heatmap, volume profile, delta and CVD." />
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="src/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="assets/logo.svg" alt="" width="22" height="22" />
+      <span>FlowScope</span>
+    </div>
+    <select id="symbolSel" class="symbol" aria-label="Symbol"></select>
+    <div class="nse-search">
+      <input id="nseSearch" type="search" placeholder="Search NSE…" autocomplete="off" aria-label="Search NSE stocks and futures" />
+      <div id="nseResults" class="nse-results hidden"></div>
+    </div>
+    <div id="stat24" class="stat24"></div>
+    <div class="spacer"></div>
+    <span id="regime" class="pill">—</span>
+    <span id="feedPill" class="pill">FEED</span>
+    <span id="lastPill" class="pill">LAST: --</span>
+    <span id="conn" class="conn" data-state="connecting"><i></i><span>Connecting</span></span>
+    <div class="pricebox"><b id="price">—</b><span id="change"></span></div>
+  </header>
+
+  <nav class="toolbar">
+    <div class="group" id="tfButtons"></div>
+    <select id="tickSel" class="tb-select" aria-label="Tick charts"></select>
+    <div class="sep"></div>
+    <div class="group seg-group" title="Read mode: sets the overlay mix">
+      <button data-readmode="execution">Execution</button>
+      <button data-readmode="auction">Auction</button>
+      <button data-readmode="structure">Structure</button>
+    </div>
+    <div class="sep"></div>
+    <div class="group">
+      <button data-toggle="candles" title="Candlesticks. Turn off to read the heatmap, profile and liquidity on their own.">Candles</button>
+      <button data-toggle="heatmap" title="Resting liquidity heatmap (H)">Heatmap</button>
+      <button data-toggle="footprint" title="Bid × Ask footprint when zoomed in (F)">Footprint</button>
+      <button data-toggle="profile" title="Visible range volume profile (P)">Profile</button>
+      <button data-toggle="structure" title="Market structure (M)">Structure</button>
+      <button data-toggle="iceberg" title="Iceberg detection: levels that trade more than they show and keep refilling (G)">Iceberg</button>
+      <button data-toggle="cob" title="Current order book on the price axis: sizes per price row, zooms with the chart">COB</button>
+      <button data-toggle="rangeTool" title="Range profile: a movable box that shows the volume profile of only the candles it covers. Drag the middle to move it, drag an edge to resize it.">Range</button>
+      <button data-toggle="bigPlayers" title="Big players: prices where unusually large one-sided volume traded, labelled by what price did next (historical only)">Big players</button>
+      <button data-toggle="impactZones" title="Support / resistance bands left by outsized delta, graded by retests held">Zones</button>
+      <button data-toggle="stacked" title="Stacked imbalances: runs of one-sided price levels in the footprint (BUY/SELL STACK)">Stacks</button>
+    </div>
+    <button id="indicatorsBtn" class="ghost">Indicators</button>
+    <div class="sep"></div>
+    <label class="tb-label">ROW <select id="rowSel" class="tb-select"></select></label>
+    <label class="tb-label" title="Minimum trade size for bubbles, tape highlight and impact sizing">BUBBLE ≥
+      <input id="bigRange" type="range" class="tb-range" data-key="big" />
+      <span id="bigVal" class="tb-val"></span>
+    </label>
+    <label class="tb-label" title="How many of the biggest prints to draw in the visible range (the threshold picks which prints qualify, this caps how many are drawn)">MAX
+      <input id="bubbleMaxRange" type="range" class="tb-range" data-key="bubbleMax" />
+      <span id="bubbleMaxVal" class="tb-val"></span>
+    </label>
+    <label class="tb-label" title="Thin out the chart: multiplies the size a print must reach before it is drawn as a bubble, an absorption circle or an impact cluster (1x = each detector's own threshold)">MARKERS
+      <input id="markerScaleRange" type="range" class="tb-range" data-key="markerScale" />
+      <span id="markerScaleVal" class="tb-val"></span>
+    </label>
+    <label class="tb-label" title="Heatmap contrast: higher makes heavy liquidity bold and thin liquidity faint; lower lifts thin liquidity into view">CONTRAST
+      <input id="heatContrastRange" type="range" class="tb-range" data-key="heatContrast" />
+      <span id="heatContrastVal" class="tb-val"></span>
+    </label>
+    <label class="tb-label" title="Heatmap intensity: raise to reveal thin liquidity, lower if the map is too bright">HEAT
+      <input id="heatGainRange" type="range" class="tb-range" data-key="heatGain" />
+      <span id="heatGainVal" class="tb-val"></span>
+    </label>
+    <div class="spacer"></div>
+    <button id="resetBtn" class="ghost" title="Reset view (double-click chart)">Reset</button>
+    <button id="liveBtn" class="live">● LIVE</button>
+    <button id="helpBtn" class="ghost" title="Help (?)">?</button>
+  </nav>
+
+  <main class="workspace">
+    <section class="chart-wrap">
+      <canvas id="chart"></canvas>
+      <div id="loading" class="loading"><div class="spinner"></div><div class="loading-text">Connecting to live feed…</div></div>
+    </section>
+    <aside class="side">
+      <div class="side-tabs">
+        <button data-side="tape">Tape</button>
+        <button data-side="read">Read</button>
+      </div>
+      <div id="tapePanel" class="panel"></div>
+      <div id="readPanel" class="panel hidden"></div>
+    </aside>
+  </main>
+  <footer id="footer" class="statbar"></footer>
+
+  <div id="settings" class="overlay hidden"></div>
+  <div id="help" class="overlay hidden">
+    <div class="modal">
+      <div class="modal-head"><h2>FlowScope guide</h2><button id="helpClose" aria-label="Close">✕</button></div>
+      <div class="modal-body">
+        <h3>Reading the chart</h3>
+        <p><b>Heatmap</b>: resting limit orders over time (brighter = more size). It shows passive liquidity, not executed trades.</p>
+        <p><b>Footprint</b>: zoom in until bars are wide: each price row shows <i>sell × buy</i> aggressive volume. Bright text marks a 3:1 diagonal imbalance; the yellow box is the bar's POC.</p>
+        <p><b>Profile</b>: volume by price for the visible range with POC and 70% value area (VAH / VAL).</p>
+        <p><b>Impact</b>: bars with outlier delta. ▲/▼ filled = initiative held, amber = absorbed (the level is drawn until price closes through it), outline = still pending.</p>
+        <p><b>Walls</b>: unusually large resting clusters in the live book.</p>
+        <h3>Controls</h3>
+        <div class="keys">
+          <span><kbd>Drag</kbd> pan</span><span><kbd>Scroll</kbd> zoom time</span>
+          <span><kbd>Shift</kbd>+<kbd>Scroll</kbd> pan time</span><span><kbd>Ctrl</kbd>+<kbd>Scroll</kbd> zoom price</span>
+          <span><kbd>Drag axis</kbd> scale</span><span><kbd>Drag divider</kbd> resize panes</span>
+          <span><kbd>Double-click</kbd> reset</span><span><kbd>Space</kbd> live / pause</span>
+          <span><kbd>Double-click a pane</kbd> full screen</span><span><kbd>Esc</kbd> restore pane</span>
+          <span><kbd>H</kbd> heatmap</span><span><kbd>F</kbd> footprint</span>
+          <span><kbd>I</kbd> imbalance</span><span><kbd>P</kbd> profile</span>
+          <span><kbd>B</kbd> bubbles</span><span><kbd>D</kbd>/<kbd>C</kbd> delta / CVD</span>
+          <span><kbd>M</kbd> structure</span><span><kbd>G</kbd> iceberg</span>
+        </div>
+        <p class="muted">Market data: Bybit perpetual trades with the Binance USDⓈ-M futures book (BTCUSDT.P), or Binance spot. Candles marked “no delta” came from exchange history recorded before this server started. Nothing here is trading advice.</p>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
